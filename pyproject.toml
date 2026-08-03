@@ -1,0 +1,33 @@
+[project]
+name = "invasion-paper"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "contextily>=1.7.0",
+    "earthengine-api>=0.1.407",
+    "fasttreeshap>=0.1.6",
+    "folium>=0.20.0",
+    "geemap>=0.36.6",
+    "geetools>=1.17.4",
+    "geopandas>=0.10.2",
+    "hartigan-kmeans",
+    "imageio>=2.37.2",
+    "ipykernel>=7.1.0",
+    "jupyterlab>=4.5.1",
+    "mapclassify>=2.8.1",
+    "matplotlib>=3.5.3",
+    "numpy<2",
+    "pandas>=1.1.5",
+    "rioxarray>=0.19.0",
+    "scikit-learn<1.4",
+    "seaborn>=0.13.2",
+    "shap>=0.42.1",
+    "statsmodels>=0.14.6",
+    "sympy>=1.14.0",
+    "tqdm>=4.67.1",
+]
+
+[tool.uv.sources]
+hartigan-kmeans = { git = "https://github.com/IBM/hartigan-kmeans" }
