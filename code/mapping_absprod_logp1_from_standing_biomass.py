@@ -50,11 +50,13 @@ from mapping.utils.utils import (
 ########################################################################################################################
 
 ### !! Define if you wanna redo analysis or not (incl. exports etc.)
-REDO = False
+REDO = True
 
 ### ~~~ Project setup ~~~ ###
 # Define the working directory in GEE and a Google Cloud Bucket
-base_path = "projects/gem-eth-analysis/assets/charbel/invasion-paper-testrun-germany2"
+base_path = (
+    "projects/gem-eth-analysis/assets/charbel/EffectOfInvasion_test_001"  #### AAAA
+)
 gcb = "charbelkhoury"
 
 # Projection
@@ -62,14 +64,47 @@ crs = "EPSG:4326"
 crsTransform = [0.008333333333333333, 0, -180, 0, -0.008333333333333333, 90]
 projection = ee.Projection(crs, crsTransform)
 
+ecoregions = ee.FeatureCollection("RESOLVE/ECOREGIONS/2017")
+biomes = (
+    ecoregions.reduceToImage(["BIOME_NUM"], ee.Reducer.first())
+    .rename("Resolve_Biome")
+    .toByte()
+)
+
+# ingest and read the following datasets:
+# the datasets are not provided and should be downloaded and ingested into earthengine by the user before running this script
+# replace paths with user ingested datasets
+forest_age = (
+    ee.Image(
+        "projects/gem-eth-analysis/assets/crowtherlab/Composite/BesnardEtAl_ForestAge"
+    )
+    .select("forest_age_TC000")
+    .rename("BesnardEtAl_ForestAge_TC000")
+)
+annual_mean_temperature = ee.Image(
+    "projects/gem-eth-analysis/assets/crowtherlab/Composite/ChelsaV2_BioClim/CHELSA_bio01"
+).rename("CHELSA_BIO_Annual_Mean_Temperature")
+annual_mean_temperature = annual_mean_temperature.divide(10).subtract(
+    273.15
+)  # convert to degrees Celsius if needed
+annual_precipitation = ee.Image(
+    "projects/gem-eth-analysis/assets/crowtherlab/Composite/ChelsaV2_BioClim/CHELSA_bio12"
+).rename("CHELSA_BIO_Annual_Precipitation")
+annual_precipitation = annual_precipitation.divide(10)  # convert to mm if needed
+
+forest_canopy_height = (
+    ee.Image("NASA/JPL/global_forest_canopy_height_2005")
+    .reduceResolution(reducer=ee.Reducer.mean(), maxPixels=65536)
+    .rename("NASA_ForestCanopyHeight")
+)
 
 ### ~~~ Define the covariates ~~~ ###
-listOfCovariates = [
-    "BesnardEtAl_ForestAge_TC000",
-    "CHELSA_BIO_Annual_Mean_Temperature",
-    "CHELSA_BIO_Annual_Precipitation",
-    "NASA_ForestCanopyHeight",
-]
+# listOfCovariates = [
+#     "BesnardEtAl_ForestAge_TC000",
+#     "CHELSA_BIO_Annual_Mean_Temperature",
+#     "CHELSA_BIO_Annual_Precipitation",
+#     "NASA_ForestCanopyHeight",
+# ]
 soilCovariates = ee.Image.cat(
     [
         ee.Image("projects/soilgrids-isric/nitrogen_mean")
@@ -85,19 +120,24 @@ soilCovariates = ee.Image.cat(
 treeRichness = ee.Image(
     "users/crowtherlab/Composite/LiangEtAl_RichnessEvenness/SpeciesRichness_mean"
 ).rename("LiangEtAl_Richness")
-CrowtherLabComposite = ee.Image(
-    "projects/crowtherlab/Composite/CrowtherLab_Composite_30ArcSec"
-)
-terrestrialMask = CrowtherLabComposite.select("Abs_Lat").gt(-999)
+# CrowtherLabComposite = ee.Image(
+#     "projects/crowtherlab/Composite/CrowtherLab_Composite_30ArcSec"
+# )
+# terrestrialMask = CrowtherLabComposite.select("Abs_Lat").gt(-999)
+terrestrialMask = ee.Image("projects/soilgrids-isric/nitrogen_mean").select(0).mask()
 
 ### Potential Biomass
-potential_biomass = ee.Image(
-    "projects/earthengine-legacy/assets/projects/crowtherlab/johan/mo_forest_c/Predicted_SD2_Potential_density_Ensambled_Mean"
-).rename("potential_biomass")
+# potential_biomass = ee.Image(
+#     "projects/earthengine-legacy/assets/projects/crowtherlab/johan/mo_forest_c/Predicted_SD2_Potential_density_Ensambled_Mean"
+# ).rename("potential_biomass")
 composite = (
     ee.Image.cat(
         [
-            CrowtherLabComposite.select(listOfCovariates),
+            # CrowtherLabComposite.select(listOfCovariates),
+            annual_mean_temperature,
+            annual_precipitation,
+            forest_canopy_height,
+            forest_age,
             treeRichness,
             soilCovariates,
             # potential_biomass,
@@ -107,9 +147,7 @@ composite = (
     .updateMask(terrestrialMask)
 )
 bands = composite.bandNames().sort().getInfo()
-composite = composite.select(bands).addBands(
-    CrowtherLabComposite.select("Resolve_Biome")
-)
+composite = composite.select(bands).addBands(biomes.select("Resolve_Biome"))
 # Add the projection info to the image
 composite = composite.setDefaultProjection(projection)
 
@@ -143,14 +181,11 @@ predictionArea = countriesOI.reduceToImage(["bool"], ee.Reducer.first()).reproje
     projection
 )
 # Restrict this area to only forests in these countries
-predictionArea = predictionArea.updateMask(
-    CrowtherLabComposite.select("BesnardEtAl_ForestAge_TC000").mask()
-)
+predictionArea = predictionArea.updateMask(forest_age.mask())
 
 # Bounding box geometries of North America and Europe
 EU = ee.Geometry.Polygon([[-30, 72], [-30, 24], [45, 24], [45, 72]], None, False)
 NA = ee.Geometry.Polygon([[-170, 75], [-170, 14], [-40, 14], [-40, 75]], None, False)
-
 
 ########################################################################################################################
 # ~~~ DATA PREPROCESSING ~~~ #
@@ -159,7 +194,8 @@ NA = ee.Geometry.Polygon([[-170, 75], [-170, 14], [-40, 14], [-40, 75]], None, F
 ########################################################################################################################
 
 ### ~~~ Load the original data ~~~ ###
-data = pd.read_csv("data/plot_level_InvSp_7_2025.csv")
+print(os.getcwd())
+data = pd.read_csv("data/to_share/plot_level_InvSp_07_2025.csv")  #### AAAA
 data.columns = data.columns.str.replace(".", "_")
 data = GeoDataFrame(
     data, geometry=points_from_xy(data["longitude"], data["latitude"]), crs=crs
@@ -187,7 +223,9 @@ data["prod_abs_logp1"] = np.log(data["prod_abs"] + 1)
 ### Define the classProperty
 ### ~~~~~~~~~~~~~~~~~~~~~~~~~~ ###
 prod = "prod_abs_logp1"
-cP = prod + "_from_plot_and_esa_biomass"  # "prod_increase_log" or "prod_abs_log"
+cP = (
+    prod + "_test_001"
+)  # "_from_plot_and_esa_biomass"  # "prod_increase_log" or "prod_abs_log"
 project = base_path + "/" + cP
 createFolder(project)
 createFolder(project + "/bootstrappedSamples")
@@ -247,7 +285,7 @@ if REDO:
     result = ingest_gdf_to_gee_table_asset(
         gdf=data,
         bucket_name="charbelkhoury",
-        gcs_prefix="WSL/invasion_paper/data_ingest",
+        gcs_prefix="WSL/invasion_paper/data_ingest/" + cP,
         asset_name=project + "/data",
         geom_col="geometry",
         poll_s=5,
@@ -297,7 +335,7 @@ if REDO:
     # Generate the cross-validation folds for each bootstrapped sample
     for n, bootstrappedSample in enumerate(bootstrappedSamples):
         foldAssignment, WassersteinDistance = kNNDM(
-            tpoints=bootstrappedSamples[n],
+            tpoints=bootstrappedSample,
             mask=predictionArea,
             k=5,
             sampling="random",
@@ -321,7 +359,7 @@ if REDO:
         overwrite=True,
     )
 
-
+raise SystemExit("Stopping execution for debugging purposes.")
 ########################################################################################################################
 # ~~~ MODELLING ~~~ #
 # This includes the grid search, retraining the best classifiers and making the predictions.
@@ -994,7 +1032,7 @@ for bootstrappedClf in listOfTrainedClfs:
     listOfLocalClfs.append(eeToSklearn(bootstrappedClf))
     progress_bar.update(1)
 t_end = time.time()
-print("The conversion took {0} seconds.".format(round(t_end - t_start, 2)))
+print(f"The conversion took {round(t_end - t_start, 2)} seconds.")
 
 
 # saveModels(listOfLocalClfs, "../output/models")
@@ -1109,7 +1147,7 @@ biomes = list(
         "Mangroves",
     ]
 )
-for b in list([1, 4, 5, 6, 8, 11, 12]):
+for b in [1, 4, 5, 6, 8, 11, 12]:
     X_test = data[data["outlier_99_9"] == 0][features + ["Resolve_Biome"]]
     X_test.reset_index(inplace=True, drop=True)
     X_test.fillna(0, inplace=True)

@@ -16,8 +16,10 @@ library(rWCVPdata, quietly = T)
 # library(stringr, quietly = T)
 # install.packages("tidyverse", quiet = T)
 # install.packages("data.table", quiet = T)
+install.packages("arrow", quiet = T)
 library('tidyverse', quietly = T)
 library('data.table', quietly = T)
+library(arrow)
 library(treemendous)
 
 
@@ -527,6 +529,7 @@ dat_inv <- droplevels(dat_inv)
 levels(as.factor(dat_inv$scientificName.WCVP)) ##584 
 dat_inv_cleaned <- dat_inv
 save(dat_inv_cleaned,file='data/dat_inv_cleaned.Rdata')
+arrow::write_parquet(dat_inv_cleaned, "data/dat_inv_cleaned.parquet")
 
 ################################################################################
 ## aggregate stem level data for plot level (community-level) analyses.
