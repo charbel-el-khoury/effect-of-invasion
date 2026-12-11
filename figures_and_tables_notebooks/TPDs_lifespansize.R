@@ -36,7 +36,7 @@ biome_order <- c(
 # 2. Load and clean data
 # -----------------------------
 
-dat_tpd <- read.csv("../data/species_with_invstat_biome_continent_filtered_50obs_200bs.csv") %>%
+dat_tpd <- read.csv("../data/to_share/species_with_invstat_biome_continent_filtered_50obs_200bs.csv") %>%
   filter(BIOME_NUM %in% as.integer(names(biome_labels))) %>%
   mutate(
     biome = biome_labels[as.character(BIOME_NUM)],

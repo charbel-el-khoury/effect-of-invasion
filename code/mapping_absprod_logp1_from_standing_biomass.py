@@ -97,6 +97,13 @@ forest_canopy_height = (
     .reduceResolution(reducer=ee.Reducer.mean(), maxPixels=65536)
     .rename("NASA_ForestCanopyHeight")
 )
+esa_cci_agb = (
+    ee.ImageCollection("users/crowtherlab/Composite/ESA_CCI_Biomass")
+    .filterMetadata("system:index", "not_contains", "SD")
+    .mosaic()
+    .rename("EsaCci_AboveGroundBiomass")
+    # .reduceResolution({reducer: ee.Reducer.mean(), maxPixels:65536})
+)
 
 ### ~~~ Define the covariates ~~~ ###
 # listOfCovariates = [
@@ -359,7 +366,7 @@ if REDO:
         overwrite=True,
     )
 
-raise SystemExit("Stopping execution for debugging purposes.")
+# raise SystemExit("Stopping execution for debugging purposes.")
 ########################################################################################################################
 # ~~~ MODELLING ~~~ #
 # This includes the grid search, retraining the best classifiers and making the predictions.
@@ -439,9 +446,7 @@ for inv_prob in inv_probs:
     imageToPredict = composite.addBands(
         [
             ee.Image.constant(ee.Number(inv_prob)).rename("per_non_native"),
-            CrowtherLabComposite.select("EsaCci_AboveGroundBiomass").rename(
-                "biomass_ha"
-            ),
+            esa_cci_agb.rename("biomass_ha"),
             ee.Image.constant(2010).rename("year_avg"),
         ]
     ).updateMask(predictionArea)
@@ -618,9 +623,7 @@ imageToPredict = (
             .round()
             .divide(100)
             .rename("per_non_native"),
-            CrowtherLabComposite.select("EsaCci_AboveGroundBiomass").rename(
-                "biomass_ha"
-            ),
+            esa_cci_agb.rename("biomass_ha"),
             ee.Image.constant(2010).rename("year_avg"),
         ]
     )
@@ -702,8 +705,8 @@ if REDO:
 
 ### ~~~ Aggregate effect of invasion per biome ~~~ ###
 # Generate 5,000 random points per biome
-biomes = CrowtherLabComposite.select("Resolve_Biome")
-biomass = CrowtherLabComposite.select("EsaCci_AboveGroundBiomass").rename("biomass_ha")
+# biomes = CrowtherLabComposite.select("Resolve_Biome")
+biomass = esa_cci_agb.rename("biomass_ha")
 diffInProd = (
     diffBtwScenarios[s - 1]
     if "prod_abs" in cP
@@ -732,7 +735,7 @@ stratSample_df.to_csv(
 # Aggregate the all pixel values
 lossOfBiomass = diffInProd.multiply(
     ee.Image.pixelArea().divide(1e4).rename("pixelArea")
-).addBands(CrowtherLabComposite.select("Resolve_Biome"))
+).addBands(biomes)
 for geo in ["NA", "EU"]:
     listOfFeatures = []
     for biomeNr in list(listOfKeys.getInfo()):

@@ -13,7 +13,7 @@ biome_labels <- c(
   `8`  = "Temperate savanna",
   `12` = "Mediterranean"
 )
-orig_data <- read.csv("./data/species_with_invstat_biome_continent.csv") 
+orig_data <- read.csv("./data/to_share/species_with_invstat_biome_continent.csv") 
 
 cleaned_data <- orig_data%>% 
   mutate(biome_name = biome_labels[as.character(BIOME_NUM)]) %>% 

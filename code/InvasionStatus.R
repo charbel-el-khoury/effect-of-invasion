@@ -6,7 +6,7 @@ install.packages("rWCVPdata",repos = c("https://matildabrown.github.io/drat","ht
 # install.packages("doSNOW")
 # install.packages("rgbif", quiet = T)
 # install.packages("countrycode", quiet = T)
-# devtools::install_github("speckerf/treemendous")
+devtools::install_github("speckerf/treemendous")
 library(rWCVPdata, quietly = T)
 # library(rgbif, quietly = T)
 # library(countrycode, quietly = T)
@@ -16,7 +16,7 @@ library(rWCVPdata, quietly = T)
 # library(stringr, quietly = T)
 # install.packages("tidyverse", quiet = T)
 # install.packages("data.table", quiet = T)
-install.packages("arrow", quiet = T)
+install.packages("arrow", repos = "https://cloud.r-project.org")
 library('tidyverse', quietly = T)
 library('data.table', quietly = T)
 library(arrow)
@@ -530,6 +530,18 @@ levels(as.factor(dat_inv$scientificName.WCVP)) ##584
 dat_inv_cleaned <- dat_inv
 save(dat_inv_cleaned,file='data/dat_inv_cleaned.Rdata')
 arrow::write_parquet(dat_inv_cleaned, "data/dat_inv_cleaned.parquet")
+
+# ananymized data to share 
+needed <- c(
+  "species.cor", "tmt.plot.id", "latitude", "longitude",
+  "country", "plot.area", "year", "interval", "tree.status2",
+  "biomass", "biomass2", "biomass.ha", "biomass.ha2"
+)
+
+dat_inv_cleaned_to_share <- dat_inv_cleaned[, needed, drop = FALSE]
+save(dat_inv_cleaned_to_share,file='data/to_share/dat_inv_cleaned.Rdata')
+arrow::write_parquet(dat_inv_cleaned_to_share, "data/to_share/dat_inv_cleaned.parquet")
+
 
 ################################################################################
 ## aggregate stem level data for plot level (community-level) analyses.
